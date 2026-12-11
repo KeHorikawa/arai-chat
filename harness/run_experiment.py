@@ -9,7 +9,7 @@ harness/config.toml に定義した「アーム（プロンプト×辞書の組�
     python harness/run_experiment.py --config harness/other.toml
 
 旧リポジトリ streamlit_arai-chat の experiment/prompt_dict_lab から移植した。主な変更:
-- モデル名は dialect/settings.toml から読む（config には書かない）
+- モデル名と推論の強さは dialect/settings.toml から読む（config には書かない）
 - APIキーは環境変数 OPENAI_API_KEY、無ければリポジトリ直下の .env.local から読む
 - プロンプトの組み立ては「テンプレート末尾の空白を除き、{dict_content} を文字列として置き換える」だけ
   （Phase 1 の TypeScript 側も同じ規則にする）
@@ -122,8 +122,9 @@ def git_state(paths: list[str]) -> str:
 # ── API 実行 ────────────────────────────────────────────────────────────
 
 
-def run_arm(client, model, arm, phrases, max_output_tokens):
+def run_arm(client, model, reasoning_effort, arm, phrases, max_output_tokens):
     instructions = load_instructions(arm)
+    extra = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
     results = []
     for i, phrase in enumerate(phrases, 1):
         response = client.responses.create(
@@ -131,6 +132,7 @@ def run_arm(client, model, arm, phrases, max_output_tokens):
             instructions=instructions,
             input=phrase,
             max_output_tokens=max_output_tokens,
+            **extra,
         )
         r = {
             "phrase": phrase,
@@ -233,6 +235,7 @@ def main():
         sys.exit("エラー: config にモデル名を書かないでください。モデル名は dialect/settings.toml だけに置きます。")
 
     model = settings["model"]
+    reasoning_effort = settings.get("reasoning_effort")  # 無ければモデルの既定値
     title = config.get("title", "experiment")
     max_output_tokens = config.get("max_output_tokens", 300)
     arms = config.get("arms", [])
@@ -241,7 +244,7 @@ def main():
 
     phrases = load_phrases(resolve(config["phrases"]))
     print(f"実験: {title}")
-    print(f"モデル: {model} / フレーズ数: {len(phrases)} / アーム数: {len(arms)}\n")
+    print(f"モデル: {model}（推論: {reasoning_effort or '既定'}） / フレーズ数: {len(phrases)} / アーム数: {len(arms)}\n")
 
     if args.dry_run:
         for arm in arms:
@@ -263,14 +266,14 @@ def main():
     all_results = []
     for arm in arms:
         print(f"=== アーム実行中: {arm['name']} ===")
-        all_results.append(run_arm(client, model, arm, phrases, max_output_tokens))
+        all_results.append(run_arm(client, model, reasoning_effort, arm, phrases, max_output_tokens))
         print()
 
     output = [f"# 実験結果: {title}", ""]
     output.append("## 設定")
     output.append("")
     output.append(f"- 実行時のコミット: {commit}")
-    output.append(f"- モデル: `{model}`（dialect/settings.toml）")
+    output.append(f"- モデル: `{model}`、推論: `{reasoning_effort or '既定'}`（dialect/settings.toml）")
     output.append(f"- 出力上限: {max_output_tokens}（{args.config}）")
     output.append(f"- フレーズ: `{config['phrases']}`（{len(phrases)}件）")
     for arm in arms:

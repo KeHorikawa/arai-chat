@@ -1,8 +1,10 @@
 # 方言エンジンの設定。アプリ（Phase 1〜）とハーネスの両方が読む。
-# 値は 2026-12-11 時点の本番（streamlit_arai-chat の app.py）をそのまま写したもの。
+# 値は 2026-12-11 時点の本番（streamlit_arai-chat の app.py）を写したもの。
+# ただしモデルは gpt-5.4-mini から gpt-6-luna に変えた（2026-12-11、料金と会話向きの性質のため）。
 # 評価のためだけの値はここに置かず、harness/config.toml に置く。
 
-model = "gpt-5.4-mini"   # モデル名はここにだけ置く（変えると辞書の比較が崩れる）
+model = "gpt-6-luna"     # モデル名はここにだけ置く（変えると辞書の比較が崩れる）
+reasoning_effort = "none"  # 推論をしない。チャットの応答を速くし、出力上限を推論に使わせないため
 
 [chat]
 # max_output_tokens：現行の本番は指定なし。Phase 1 で決める（計画「最低限の防御」）
