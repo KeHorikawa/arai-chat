@@ -1,0 +1,15 @@
+# 辞書・プロンプト評価の設定（評価のためだけの値）
+#
+# - パスはすべてリポジトリ直下からの相対パス。
+# - モデル名はここに書かない（dialect/settings.toml だけに置く）。
+# - プロンプト内の {dict_content} に、各アームの dict が差し込まれる。
+# - 改訂案を試すときはアームを2つ（今の正／改訂案）にする。手順は harness/README.md。
+
+title = "2026-12-11_baseline"
+max_output_tokens = 300   # 評価用。本番の会話には出力上限が無い（docs/streamlit-spec.md 参照）
+phrases = "harness/phrases/dialect_naturalness.txt"
+
+[[arms]]
+name = "current"
+prompt = "dialect/chat_prompt.txt"
+dict = "dialect/dict.txt"

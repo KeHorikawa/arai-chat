@@ -37,7 +37,7 @@
 | **チャットは Vercel AI SDK を使う**（`streamText`／`useChat`） | ストリームの受け渡しとブラウザ側の状態管理をまとめて引き受けてくれる、Next.js での標準的な書き方。練習の目的に合う。書き方が変わりやすいので、Phase 1 でバージョンを固定する |
 | **最低限の防御は Phase 1 の最初のデプロイの前に入れる** | 本番キーを Vercel に置いた時点で URL は公開状態になる。支出上限・入力検証・出力上限は手間が小さいので、WAF（Phase 2）を待たない |
 | **OpenAI のプロジェクトを本番用とハーネス用で分ける** | 支出上限と使用量はプロジェクト単位。分けないと、辞書の評価で本番の予算を使い、上限に達したとき両方が止まる。Streamlit 版の Default project とも分けて、移行中の費用を見分けやすくする |
-| **設定は `dialect/settings.toml`（TOML）に置く** | コメントが書ける。Python は標準の `tomllib` で読める。TS 側は小さなパーサーを1つ入れる |
+| **設定は TOML。アプリが使う値は `dialect/settings.toml`、評価のためだけの値は `harness/config.toml` に分ける。モデル名は `dialect/settings.toml` だけ** | コメントが書ける。Python は標準の `tomllib` で読める（TS 側は小さなパーサーを1つ入れる）。`dialect/` を「本番の挙動を決める値」だけにしておけば、アプリが読むときに迷わず、ハーネスが本番と違う値で評価していることも置き場所で分かる |
 | **プロンプトの組み立ては「`{dict_content}` を文字列として置き換えるだけ」に統一する** | Python の `.format()` はプロンプトに `{` が入ると壊れ、TS の置換とずれる余地がある。両言語で同じ規則にして、照合テストで確かめる |
 
 ## 構成
@@ -48,14 +48,16 @@ arai-chat/（Public）
 │   ├ dict.txt                … 旧 dialect_dict.txt
 │   ├ chat_prompt.txt         … 会話プロンプト（{dict_content} で辞書を差し込む）
 │   ├ translation_prompt.txt  … 翻訳プロンプト（同上）
-│   └ settings.toml           … モデル名・モードごとの出力上限など
+│   └ settings.toml           … モデル名・アプリが使うモードごとの値
 ├ harness/                    … Python。dialect/ を読む
 │   ├ run_experiment.py
 │   ├ requirements.txt
-│   ├ config.toml
+│   ├ config.toml             … 評価のためだけの値（出力上限300・問いかけ・アーム）
 │   ├ phrases/dialect_naturalness.txt
 │   ├ candidates/             … 改訂案を試すあいだだけ置く
 │   └ results/
+├ docs/streamlit-spec.md      … 現行 Streamlit 版の仕様の棚卸し
+├ Documents/worklog/          … 実装ログ（依頼文と実装の記録。記事の参照用）
 └ （Phase 1 以降）Next.js (App Router)
     ├ app/page.tsx            … チャットUI（useChat）
     └ app/api/chat/route.ts   … サーバー側で OpenAI を呼ぶ（APIキーはここだけ）
@@ -94,7 +96,8 @@ APIキーの置き場所：本番は Vercel の環境変数、手元は `.env.lo
 - [ ] 方言エンジンの4点を `dialect/` に集める：①会話プロンプト ②翻訳プロンプト ③辞書 ④設定。
       プロンプトは本番の `app.py` から取り、差し込み口を `{dict_content}` にそろえる
       （2026-12-11 に `app.py` とハーネスの v3 が同一であることは確認済み）
-- [ ] `settings.toml` に、本番の値をそのまま写す：モデル名、会話の出力上限（現状なし）、翻訳の出力上限（200）、ハーネスの出力上限（300）
+- [ ] `dialect/settings.toml` に本番の値をそのまま写す：モデル名、会話の `truncation`（出力上限は現状なし）、翻訳の出力上限（200）。
+      ハーネスだけの出力上限（300）は `harness/config.toml` に置く
 - [ ] ハーネスを必要な部品だけコピーする（`run_experiment.py`・phrases・config）。過去の候補と結果は持ってこない。直すのは次の点：
       `dialect/` を読む／モデル名などを `settings.toml` から読む／キーを環境変数から読む／
       組み立てを文字列の置き換えにする。比べる対象が1つでも動くことを確かめる
@@ -184,3 +187,4 @@ API が不正な入力を拒否し、本番プロジェクトの支出上限が�
 ## 改訂履歴
 
 - 2026-12-11：`note-overall/plans/2026-07-03_de-streamlit_plan.md` の【2/3】から独立させ、この版を正とした。旧計画からの変更：会話履歴を `previous_response_id` から全量送信＋`store: false` へ／最低限の防御（入力検証・出力上限・支出上限）を Phase 2 から Phase 1 に前倒し／OpenAI のプロジェクトを本番用とハーネス用に分割／チャットに AI SDK を使うことを確定／プロンプトの組み立てを文字列の置き換えに統一／プロンプトの照合を完了（`app.py` とハーネスの v3 は同一）／ハーネスの改修範囲を拡大（設定・キー・組み立て）／基準と比較を複数回実行する運用に／「着手は雪アプリ Phase 2 完了後」の条件を削除（満たしたため）
+- 2026-12-11（Phase 0 着手時）：評価のためだけの値（ハーネスの出力上限300）を `dialect/settings.toml` から `harness/config.toml` へ移すことにした。構成に `docs/`・`Documents/worklog/` を追記
